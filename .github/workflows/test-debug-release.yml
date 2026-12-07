@@ -127,10 +127,10 @@ jobs:
       - name: Create local.properties
         run: touch local.properties
 
-      - name: Build github debug APK
+      - name: Build F-Droid debug APK
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleGithubDebug --stacktrace --no-daemon
+          ./gradlew assembleFdroidDebug --stacktrace --no-daemon
 
       - name: Locate and rename APK
         id: apk
@@ -146,9 +146,9 @@ jobs:
           shopt -s nullglob
 
           SHORT_SHA="${GITHUB_SHA::7}"
-          # Scoped to the github flavor only (assembleGithubDebug above), so
+          # Scoped to the fdroid flavor only (assembleFdroidDebug above), so
           # this looks directly in that flavor's debug output directory.
-          APK_PATHS=(app/build/outputs/apk/github/debug/*.apk)
+          APK_PATHS=(app/build/outputs/apk/fdroid/debug/*.apk)
 
           if (( ${#APK_PATHS[@]} == 0 )); then
             echo "::error::No debug APKs were produced"
@@ -234,7 +234,7 @@ jobs:
       - name: Upload as workflow artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: YTDLnis-debug-github-v${{ steps.changelog.outputs.version }}-${{ steps.apk.outputs.short_sha }}-${{ steps.apk.outputs.architecture }}
+          name: YTDLnis-debug-fdroid-v${{ steps.changelog.outputs.version }}-${{ steps.apk.outputs.short_sha }}-${{ steps.apk.outputs.architecture }}
           path: |
             ${{ steps.apk.outputs.dir }}/*.apk
             debug-release-notes.md
