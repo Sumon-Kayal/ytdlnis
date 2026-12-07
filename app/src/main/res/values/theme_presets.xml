@@ -106,7 +106,7 @@
         <item name="colorOnPrimary">#000000</item>
         <item name="colorSurface">#8a00ee</item>
         <item name="colorOnSurface">#00ff00</item>
-        <item name="colorOnSurfaceVariant">#00ff00</item>
+        <item name="colorOnSurfaceVariant">#aaffaa</item>
         <item name="android:colorBackground">#8a00ee</item>
         <item name="colorOnBackground">#00ff00</item>
         <item name="colorSurfaceContainerLowest">#8a00ee</item>

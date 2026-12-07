@@ -161,21 +161,21 @@ class SettingsActivity : BaseActivity(), SettingHost {
                     val items = res.first
                     val query = res.second.trim()
 
-                    val filtered = items.filter { item ->
+                    val matched = items.filter { item ->
                         val titleMatch = item.preference.title?.toString()?.contains(query, ignoreCase = true) == true
                         val summaryMatch = item.preference.summary?.toString()?.contains(query, ignoreCase = true) == true
                         val groupMatch = item.groupTitle?.contains(query, ignoreCase = true) == true
                         val enTitleMatch = item.englishTitle?.contains(query, ignoreCase = true) == true
                         val enSummaryMatch = item.englishSummary?.contains(query, ignoreCase = true) == true
                         val enGroupMatch = item.englishGroupTitle?.contains(query, ignoreCase = true) == true
-                        (titleMatch || summaryMatch || groupMatch || enTitleMatch || enSummaryMatch || enGroupMatch) && item.preference.isVisible
+                        titleMatch || summaryMatch || groupMatch || enTitleMatch || enSummaryMatch || enGroupMatch
                     }
 
-                    filtered.forEach { item ->
+                    matched.forEach { item ->
                         item.module?.bindLogic(item.preference, this@SettingsActivity)
                     }
 
-                    searchAdapter.updateList(filtered)
+                    searchAdapter.updateList(matched.filter { it.preference.isVisible })
                     val savedSearch = intent.getStringExtra("search_query")
                     if (!savedSearch.isNullOrBlank()) {
                         binding.searchBar.performClick()

@@ -255,54 +255,58 @@ object ThemeUtil {
             AppCompatDelegate.setDefaultNightMode(nightMode)
             applyThemePreset(activity)
         } else {
-            //update accent
-            when (sharedPreferences.getString("theme_accent","blue")) {
-                "Default" -> {
-                    activity.setTheme(R.style.BaseTheme)
-                    DynamicColors.applyToActivityIfAvailable(activity)
-                }
-                "blue" -> activity.setTheme(R.style.Theme_Blue)
-                "red" -> activity.setTheme(R.style.Theme_Red)
-                "green" -> activity.setTheme(R.style.Theme_Green)
-                "purple" -> activity.setTheme(R.style.Theme_Purple)
-                "yellow" -> activity.setTheme(R.style.Theme_Yellow)
-                "orange" -> activity.setTheme(R.style.Theme_Orange)
-                "monochrome" -> activity.setTheme(R.style.Theme_Monochrome)
-            }
-
-            //high contrast theme
-            if (sharedPreferences.getBoolean("high_contrast",false)) {
-                // Pure.<Accent> also re-tints the surface containers on pure black/white; generic Pure is for dynamic colors
-                val pureStyle = when (sharedPreferences.getString("theme_accent","blue")) {
-                    "blue" -> R.style.Pure_Blue
-                    "red" -> R.style.Pure_Red
-                    "green" -> R.style.Pure_Green
-                    "purple" -> R.style.Pure_Purple
-                    "yellow" -> R.style.Pure_Yellow
-                    "orange" -> R.style.Pure_Orange
-                    "monochrome" -> R.style.Pure_Monochrome
-                    else -> R.style.Pure
-                }
-                activity.theme.applyStyle(pureStyle, true)
-            }
-
-            when (sharedPreferences.getString("ytdlnis_theme", "System")) {
-                "Light" -> {
-                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-                }
-                "Dark" -> {
-                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-                }
-                // or "System"
-                else -> {
-                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
-                }
-            }
+            applyLegacyTheme(activity, sharedPreferences)
         }
 
         val theme = sharedPreferences.getString("ytdlnis_theme", "System")!!
         val iconMode = sharedPreferences.getString("ytdlnis_icon", "Default")!!
         updateAppIcon(activity,theme, iconMode)
+    }
+
+    private fun applyLegacyTheme(activity: Activity, sharedPreferences: android.content.SharedPreferences) {
+        //update accent
+        when (sharedPreferences.getString("theme_accent","blue")) {
+            "Default" -> {
+                activity.setTheme(R.style.BaseTheme)
+                DynamicColors.applyToActivityIfAvailable(activity)
+            }
+            "blue" -> activity.setTheme(R.style.Theme_Blue)
+            "red" -> activity.setTheme(R.style.Theme_Red)
+            "green" -> activity.setTheme(R.style.Theme_Green)
+            "purple" -> activity.setTheme(R.style.Theme_Purple)
+            "yellow" -> activity.setTheme(R.style.Theme_Yellow)
+            "orange" -> activity.setTheme(R.style.Theme_Orange)
+            "monochrome" -> activity.setTheme(R.style.Theme_Monochrome)
+        }
+
+        //high contrast theme
+        if (sharedPreferences.getBoolean("high_contrast",false)) {
+            // Pure.<Accent> also re-tints the surface containers on pure black/white; generic Pure is for dynamic colors
+            val pureStyle = when (sharedPreferences.getString("theme_accent","blue")) {
+                "blue" -> R.style.Pure_Blue
+                "red" -> R.style.Pure_Red
+                "green" -> R.style.Pure_Green
+                "purple" -> R.style.Pure_Purple
+                "yellow" -> R.style.Pure_Yellow
+                "orange" -> R.style.Pure_Orange
+                "monochrome" -> R.style.Pure_Monochrome
+                else -> R.style.Pure
+            }
+            activity.theme.applyStyle(pureStyle, true)
+        }
+
+        when (sharedPreferences.getString("ytdlnis_theme", "System")) {
+            "Light" -> {
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+            }
+            "Dark" -> {
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+            }
+            // or "System"
+            else -> {
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+            }
+        }
     }
 
     fun getThemeColor(context: Context, colorCode: Int): Int {
