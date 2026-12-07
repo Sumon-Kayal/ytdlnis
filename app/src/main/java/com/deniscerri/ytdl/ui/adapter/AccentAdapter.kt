@@ -49,10 +49,10 @@ class AccentAdapter(val host: SettingHost) : RecyclerView.Adapter<AccentAdapter.
 
         holder.binding.apply {
             accentName.text = root.context.getString(accent.nameResource)
-            accentCard.setCardBackgroundColor(primary)
-            accentCard.strokeColor = onPrimary
+            root.setCardBackgroundColor(primary)
+            root.strokeColor = onPrimary
             accentName.setTextColor(onPrimary)
-            accentCard.rippleColor = ColorStateList.valueOf(onPrimary).withAlpha(40)
+            root.rippleColor = ColorStateList.valueOf(onPrimary).withAlpha(40)
 
             root.setOnClickListener {
                 val preferences = PreferenceManager.getDefaultSharedPreferences(host.getHostContext())

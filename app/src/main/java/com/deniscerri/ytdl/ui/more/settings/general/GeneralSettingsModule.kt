@@ -1,20 +1,20 @@
 package com.deniscerri.ytdl.ui.more.settings.general
 
-import android.content.ComponentName
+import com.google.android.material.card.MaterialCardView
+import com.deniscerri.ytdl.ui.adapter.ThemePresetAdapter
+import com.deniscerri.ytdl.ui.adapter.AccentAdapter
+import android.widget.TextView
+import android.view.ContextThemeWrapper
+import android.util.TypedValue
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.util.DisplayMetrics
-import android.util.TypedValue
-import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -33,17 +33,14 @@ import androidx.work.WorkManager
 import com.deniscerri.ytdl.R
 import com.deniscerri.ytdl.database.viewmodel.ResultViewModel
 import com.deniscerri.ytdl.databinding.NavOptionsItemBinding
-import com.deniscerri.ytdl.ui.adapter.AccentAdapter
 import com.deniscerri.ytdl.ui.adapter.IconsSheetAdapter
 import com.deniscerri.ytdl.ui.adapter.NavBarOptionsAdapter
-import com.deniscerri.ytdl.ui.adapter.ThemePresetAdapter
 import com.deniscerri.ytdl.ui.more.settings.SettingHost
 import com.deniscerri.ytdl.ui.more.settings.SettingModule
 import com.deniscerri.ytdl.util.LocaleUtil
 import com.deniscerri.ytdl.util.NavbarUtil
 import com.deniscerri.ytdl.util.ThemeUtil
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,25 +71,10 @@ object GeneralSettingsModule : SettingModule {
                     summary = LocaleUtil.displayName(LocaleUtil.currentLocale(), supported)
 
                     setOnPreferenceClickListener {
-
-                        val locales = supported
-                            .map { it to LocaleUtil.displayName(it, supported) }
-                            .sortedBy { it.second.lowercase() }
-                        val names = (listOf(context.getString(R.string.system)) + locales.map { it.second }).toTypedArray()
-                        val current = LocaleUtil.currentLocale().toLanguageTag()
-                        val checked = if (!LocaleUtil.isOverridden()) 0
-                            else locales.indexOfFirst { it.first.toLanguageTag() == current } + 1
-
-                        MaterialAlertDialogBuilder(context)
-                            .setTitle(context.getString(R.string.language))
-                            .setSingleChoiceItems(names, checked) { dialog, which ->
-                                LocaleUtil.setAppLocale(if (which == 0) null else locales[which - 1].first)
-                                summary = LocaleUtil.displayName(LocaleUtil.currentLocale(), supported)
-                                dialog.dismiss()
-                                host.refreshUI()
-                            }
-                            .setNegativeButton(context.getString(R.string.cancel), null)
-                            .show()
+                        LocaleUtil.showPicker(host.getHostContext()) {
+                            summary = LocaleUtil.displayName(LocaleUtil.currentLocale(), supported)
+                            host.refreshUI()
+                        }
                         true
                     }
                 }
@@ -193,7 +175,7 @@ object GeneralSettingsModule : SettingModule {
             }
             "ytdlnis_theme" -> {
                 (pref as ListPreference).apply {
-                    isVisible = !preferences.getBoolean("use_theme_presets", false)
+                    isVisible = !ThemeUtil.isThemePresetsEnabled(context)
                     summary = entry
                     setOnPreferenceChangeListener { _, newValue ->
                         val dialog = MaterialAlertDialogBuilder(host.getHostContext())
@@ -280,7 +262,7 @@ object GeneralSettingsModule : SettingModule {
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
-                        false
+                        true
                     }
                 }
             }
@@ -348,7 +330,7 @@ object GeneralSettingsModule : SettingModule {
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
-                        false
+                        true
                     }
                 }
             }
@@ -438,28 +420,9 @@ object GeneralSettingsModule : SettingModule {
                 (pref as SwitchPreferenceCompat).apply {
                     isVisible = !preferences.getBoolean("use_theme_presets", false)
 
-                    setOnPreferenceChangeListener { _, _ ->
+                    setOnPreferenceChangeListener { _, newValue ->
+                        preferences.edit(commit = true) { putBoolean(pref.key, newValue as Boolean) }
                         ThemeUtil.updateThemes()
-                        host.refreshUI()
-                        true
-                    }
-                }
-            }
-            "show_terminal" -> {
-                (pref as SwitchPreferenceCompat).apply {
-                    setOnPreferenceChangeListener { pref, _ ->
-                        val packageManager = context.packageManager
-                        val aliasComponentName =
-                            ComponentName(context, "com.deniscerri.ytdl.terminalShareAlias")
-                        if ((pref as SwitchPreferenceCompat).isChecked){
-                            packageManager.setComponentEnabledSetting(aliasComponentName,
-                                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                                PackageManager.DONT_KILL_APP)
-                        }else{
-                            packageManager.setComponentEnabledSetting(aliasComponentName,
-                                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                                PackageManager.DONT_KILL_APP)
-                        }
                         host.refreshUI()
                         true
                     }
@@ -498,11 +461,11 @@ object GeneralSettingsModule : SettingModule {
             "hide_thumbnails" -> {
                 (pref as MultiSelectListPreference).apply {
                     values.filter { it.isNotBlank() }.apply {
-                        summary = joinToString(", ") { entries[entryValues.indexOf(it)] }
+                        summary = joinToString(", ") { (entries.getOrNull(entryValues.indexOf(it)) ?: it) }
                     }
                     setOnPreferenceChangeListener { _, newValues ->
                         (newValues as Set<*>).map { it as String }.filter { it.isNotBlank() }.apply {
-                            summary = joinToString(", ") { entries[entryValues.indexOf(it)] }
+                            summary = joinToString(", ") { (entries.getOrNull(entryValues.indexOf(it)) ?: it) }
                         }
                         host.refreshUI()
                         true
@@ -512,11 +475,11 @@ object GeneralSettingsModule : SettingModule {
             "modify_download_card" -> {
                 (pref as MultiSelectListPreference).apply {
                     values.filter { it.isNotBlank() }.apply {
-                        summary = joinToString(", ") { entries[entryValues.indexOf(it)] }
+                        summary = joinToString(", ") { (entries.getOrNull(entryValues.indexOf(it)) ?: it) }
                     }
                     setOnPreferenceChangeListener { _, newValues ->
                         (newValues as Set<*>).map { it as String }.filter { it.isNotBlank() }.apply {
-                            summary = joinToString(", ") { entries[entryValues.indexOf(it)] }
+                            summary = joinToString(", ") { (entries.getOrNull(entryValues.indexOf(it)) ?: it) }
                         }
                         host.refreshUI()
                         true
@@ -529,7 +492,7 @@ object GeneralSettingsModule : SettingModule {
                     summary = if (value.isNullOrBlank()) {
                         s
                     }else {
-                        "${s}\n[${entries[entryValues.indexOf(value)]}]"
+                        "${s}\n[${(entries.getOrNull(entryValues.indexOf(value)) ?: value)}]"
                     }
                     setOnPreferenceChangeListener { _, newValue ->
                         host.hostLifecycleOwner.lifecycleScope.launch {
@@ -540,7 +503,7 @@ object GeneralSettingsModule : SettingModule {
                             summary = if ((newValue as String).isBlank()) {
                                 s
                             }else {
-                                "${s}\n[${entries[entryValues.indexOf(value)]}]"
+                                "${s}\n[${(entries.getOrNull(entryValues.indexOf(newValue)) ?: newValue)}]"
                             }
                             host.findPref("api_key")?.isVisible = newValue == "yt_api"
                             host.refreshUI()
@@ -597,13 +560,13 @@ object GeneralSettingsModule : SettingModule {
                     summary = if (value.isNullOrBlank()) {
                         s
                     }else {
-                        "${s}\n[${entries[entryValues.indexOf(value)]}]"
+                        "${s}\n[${(entries.getOrNull(entryValues.indexOf(value)) ?: value)}]"
                     }
                     setOnPreferenceChangeListener { _, newValue ->
                         summary = if ((newValue as String).isBlank()) {
                             s
                         }else {
-                            "${s}\n[${entries[entryValues.indexOf(newValue)]}]"
+                            "${s}\n[${(entries.getOrNull(entryValues.indexOf(newValue)) ?: newValue)}]"
                         }
                         host.refreshUI()
                         true

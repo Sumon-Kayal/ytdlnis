@@ -771,6 +771,18 @@
         <item>vtt</item>
     </string-array>
 
+    <string-array name="background_update_check_types">
+        <item>@string/background_update_app</item>
+        <item>@string/background_update_packages</item>
+        <item>@string/auto_update_ytdlp</item>
+    </string-array>
+
+    <string-array name="background_update_check_types_values">
+        <item>app</item>
+        <item>packages</item>
+        <item>ytdlp</item>
+    </string-array>
+
     <string-array name="hide_thumbnail">
         <item>@string/home</item>
         <item>@string/downloads</item>
@@ -1356,6 +1368,36 @@
         <item>31</item>
     </string-array>
 
+    <string-array name="lyrics_provider_entries" translatable="false">
+        <item>lrc.red</item>
+        <item>YouTube Music</item>
+        <item>KuGou</item>
+        <item>LRCLIB</item>
+        <item>Musixmatch</item>
+        <item>NetEase</item>
+    </string-array>
+
+    <string-array name="lyrics_provider_values" translatable="false">
+        <item>lrcred</item>
+        <item>youtube_music</item>
+        <item>kugou</item>
+        <item>lrclib</item>
+        <item>musixmatch</item>
+        <item>netease</item>
+    </string-array>
+
+    <string-array name="lyrics_level_entries">
+        <item>@string/lyrics_plain</item>
+        <item>@string/lyrics_line_synced</item>
+        <item>@string/lyrics_word_synced</item>
+    </string-array>
+
+    <string-array name="lyrics_level_values" translatable="false">
+        <item>plain</item>
+        <item>line</item>
+        <item>word</item>
+    </string-array>
+
     <array name="thumbnail_containers">
         <item>PNG</item>
         <item>JPG</item>
@@ -1454,6 +1496,7 @@
         <item>android</item>
         <item>android_vr</item>
         <item>ios</item>
+        <item>ios_producer</item>
         <item>mweb</item>
         <item>tv</item>
         <item>tv_downgraded</item>
@@ -1520,17 +1563,6 @@
         <item>media_type</item>
     </string-array>
 
-    <string-array name="apk_install_methods">
-        <item>@string/system</item>
-        <item>Shizuku</item>
-        <item>@string/external</item>
-    </string-array>
-
-    <string-array name="apk_install_methods_values">
-        <item>system</item>
-        <item>shizuku</item>
-        <item>external</item>
-    </string-array>
 
     <string-array name="internal_plugin_ffmpeg_preset">
         <item>@string/defaultValue</item>

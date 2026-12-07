@@ -27,6 +27,9 @@ class GeneralSettingsFragment : BaseSettingsFragment() {
 
         findPreference<Preference>("reset_preferences")?.setOnPreferenceClickListener {
             UiUtil.showGenericConfirmDialog(requireContext(), getString(R.string.reset), getString(R.string.reset_preferences_in_screen)) {
+                editor.remove("theme_preset_concrete_id")
+                    .remove("theme_preset_light_id")
+                    .remove("theme_preset_dark_id")
                 resetPreferences(editor, preferenceXMLRes)
                 ThemeUtil.updateThemes()
                 findNavController().currentDestination?.id?.apply {

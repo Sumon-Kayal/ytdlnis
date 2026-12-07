@@ -57,10 +57,10 @@ class ThemePresetAdapter(
 
         holder.binding.apply {
             presetName.text = context.getString(preset.nameResource)
-            presetCard.setCardBackgroundColor(primary)
-            presetCard.strokeColor = onPrimary
+            root.setCardBackgroundColor(primary)
+            root.strokeColor = onPrimary
             presetName.setTextColor(onPrimary)
-            presetCard.rippleColor = ColorStateList.valueOf(onPrimary).withAlpha(40)
+            root.rippleColor = ColorStateList.valueOf(onPrimary).withAlpha(40)
 
             root.setOnClickListener {
                 when (mode) {

@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.content.res.Resources
+import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.text.Spanned
 import android.util.TypedValue
@@ -176,8 +178,8 @@ object ThemeUtil {
         PreferenceManager.getDefaultSharedPreferences(context).edit { putBoolean("theme_preset_auto_mode", auto) }
     }
 
-    private fun findPreset(value: String?, fallback: ThemePreset): ThemePreset =
-        availableThemePresets.firstOrNull { it.value == value } ?: fallback
+    private fun findPreset(value: String?, fallback: ThemePreset, isDark: Boolean? = null): ThemePreset =
+        availableThemePresets.firstOrNull { it.value == value && (isDark == null || it.isDark == isDark) } ?: fallback
 
     fun getConcreteThemePreset(context: Context): ThemePreset = findPreset(
         PreferenceManager.getDefaultSharedPreferences(context).getString("theme_preset_concrete_id", null),
@@ -190,12 +192,12 @@ object ThemeUtil {
 
     fun getLightThemePreset(context: Context): ThemePreset = findPreset(
         PreferenceManager.getDefaultSharedPreferences(context).getString("theme_preset_light_id", null),
-        ThemePreset.Classic
+        ThemePreset.Classic, false
     )
 
     fun getDarkThemePreset(context: Context): ThemePreset = findPreset(
         PreferenceManager.getDefaultSharedPreferences(context).getString("theme_preset_dark_id", null),
-        ThemePreset.Dark
+        ThemePreset.Dark, true
     )
 
     /**
@@ -203,6 +205,7 @@ object ThemeUtil {
      * mid-save can't persist one side of the pair without the other.
      */
     fun setLightAndDarkThemePresets(context: Context, light: ThemePreset, dark: ThemePreset) {
+        require(!light.isDark && dark.isDark)
         PreferenceManager.getDefaultSharedPreferences(context).edit {
             putString("theme_preset_light_id", light.value)
             putString("theme_preset_dark_id", dark.value)
@@ -213,7 +216,8 @@ object ThemeUtil {
         val preset = when (getThemePresetMode(activity)) {
             ThemePresetMode.CONCRETE -> getConcreteThemePreset(activity)
             ThemePresetMode.AUTO_LIGHT_DARK -> {
-                val nightMode = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                val configuration = if (activity is AppCompatActivity) Resources.getSystem().configuration else activity.resources.configuration
+                val nightMode = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
                 if (nightMode == Configuration.UI_MODE_NIGHT_YES) getDarkThemePreset(activity) else getLightThemePreset(activity)
             }
         }
@@ -231,8 +235,7 @@ object ThemeUtil {
     }
 
     fun updateThemes() {
-        activities.forEach {
-            updateTheme(it)
+        activities.toList().forEach {
             it.recreate()
         }
     }
@@ -269,7 +272,18 @@ object ThemeUtil {
 
             //high contrast theme
             if (sharedPreferences.getBoolean("high_contrast",false)) {
-                activity.theme.applyStyle(R.style.Pure, true)
+                // Pure.<Accent> also re-tints the surface containers on pure black/white; generic Pure is for dynamic colors
+                val pureStyle = when (sharedPreferences.getString("theme_accent","blue")) {
+                    "blue" -> R.style.Pure_Blue
+                    "red" -> R.style.Pure_Red
+                    "green" -> R.style.Pure_Green
+                    "purple" -> R.style.Pure_Purple
+                    "yellow" -> R.style.Pure_Yellow
+                    "orange" -> R.style.Pure_Orange
+                    "monochrome" -> R.style.Pure_Monochrome
+                    else -> R.style.Pure
+                }
+                activity.theme.applyStyle(pureStyle, true)
             }
 
             when (sharedPreferences.getString("ytdlnis_theme", "System")) {

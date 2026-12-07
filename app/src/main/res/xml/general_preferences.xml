@@ -29,7 +29,7 @@
         <Preference
             android:icon="@drawable/baseline_color_lens_24"
             app:key="theme_accent"
-            app:summary="Blue"
+            app:summary="@string/blue"
             app:title="@string/accents" />
 
         <SwitchPreferenceCompat
@@ -55,10 +55,12 @@
             app:title="@string/theme_preset_auto_mode" />
 
         <Preference
+            app:persistent="false"
             app:key="theme_preset_concrete"
             app:title="@string/theme_preset_concrete" />
 
         <Preference
+            app:persistent="false"
             app:key="theme_preset_light_dark"
             app:title="@string/theme_preset_light_dark" />
 
@@ -226,12 +228,6 @@
             android:key="swipe_gestures_download_card"
             app:title="@string/swipe_gestures_download_card" />
 
-        <SwitchPreferenceCompat
-            android:widgetLayout="@layout/preferece_material_switch"
-            app:defaultValue="false"
-            android:icon="@drawable/baseline_share2_24"
-            android:key="show_terminal"
-            app:title="@string/show_terminal" />
 
 
         <SwitchPreferenceCompat
