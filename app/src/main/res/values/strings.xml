@@ -731,13 +731,16 @@
     <string name="save_lrc_file">Save .lrc file</string>
     <string name="lyrics_offset">Offset</string>
     <string name="lyrics_not_found">No lyrics found</string>
+    <string name="lyrics_need_item_data">Update the item data to find lyrics automatically, or search for them</string>
     <string name="lyrics_unsynced">Lyrics are not synced, no timing to adjust</string>
     <string name="lyrics_from">Lyrics from %1$s</string>
     <string name="lyrics_no_preview">Preview unavailable, lyrics will still be added on download</string>
+    <string name="preview_unavailable">Preview unavailable</string>
     <string name="lyrics_synced">Synced</string>
     <string name="lyrics_plain">Plain text</string>
     <string name="embed_lyrics_summary">Fetch lyrics and embed them in audio downloads</string>
-    <string name="lyrics_provider">Preferred lyrics provider</string>
+    <string name="lyrics_providers">Lyrics providers</string>
+    <string name="lyrics_providers_summary">Drag to set the order they are tried in, untick the ones to skip</string>
     <string name="lyrics_level">Preferred lyrics level</string>
     <string name="lyrics_word_synced">Word by word</string>
     <string name="lyrics_line_synced">Line by line</string>

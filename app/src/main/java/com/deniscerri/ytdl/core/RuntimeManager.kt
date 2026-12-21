@@ -80,8 +80,12 @@ object RuntimeManager {
 
     private var ENV_LD_LIBRARY_PATH: String? = null
     private var PATH: String? = null
+    /** Symlinks to the bundled tools by plain name (ffmpeg, python...), so child shells can find them. */
+    var commandLinkDir: File? = null
+        private set
     private var ENV_SSL_CERT_FILE: String? = null
     private var OPEN_SSL_CONF: String? = null
+    private var ENV_FONTCONFIG_PATH: String? = null
     private var ENV_PYTHONHOME: String? = null
     private var TMPDIR: String = ""
 
@@ -151,7 +155,11 @@ object RuntimeManager {
                         nodeLocation,
                     )
 
-                    val ldPaths = mutableListOf<String>()
+                    // Packages ship their libraries as lib*.so next to their binary. A downloaded package's
+                    // folder must come before the app's, which has the bundled copies under the same names.
+                    val ldPaths = locations.filter { it.isDownloaded && it.binDir.exists() }
+                        .map { it.binDir.absolutePath }.toMutableList()
+                    // older packages instead carry their libraries in the zip, extracted to usr/lib
                     locations.forEach {
                         val usrLib = File(it.ldDir, "usr/lib")
                         if (usrLib.exists()) {
@@ -173,6 +181,7 @@ object RuntimeManager {
                         runCatching { Os.symlink(target.absolutePath, File(linkDir, name).absolutePath) }
                     }
                     binPaths.add(0, linkDir.absolutePath)
+                    commandLinkDir = linkDir
                     PATH = binPaths.distinct().joinToString(":")
 
                     ENV_SSL_CERT_FILE = listOf(pythonLocation, ffmpegLocation)
@@ -180,6 +189,10 @@ object RuntimeManager {
                         .firstOrNull { it.exists() }
                         ?.absolutePath
                         ?: File(pythonLocation.ldDir, "usr/etc/tls/cert.pem").absolutePath
+
+                    // fontconfig (ffmpeg's libass) only knows the Termux path for its config
+                    ENV_FONTCONFIG_PATH = File(ffmpegLocation.ldDir, "usr/etc/fonts")
+                        .takeIf { it.exists() }?.absolutePath
 
                     OPEN_SSL_CONF = ""
                     if (nodeLocation.ldDir.exists()) {
@@ -690,6 +703,7 @@ object RuntimeManager {
             env["OPENSSL_CONF"] = OPEN_SSL_CONF
         }
         env["SSL_CERT_FILE"] = ENV_SSL_CERT_FILE
+        ENV_FONTCONFIG_PATH?.let { env["FONTCONFIG_PATH"] = it }
         env["PATH"] = PATH
         env["PYTHONHOME"] = ENV_PYTHONHOME
         env["HOME"] = ENV_PYTHONHOME

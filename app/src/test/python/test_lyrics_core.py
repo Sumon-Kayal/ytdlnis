@@ -34,11 +34,6 @@ class LyricsCoreTest(unittest.TestCase):
         self.assertEqual(line['text'], 'So the bar')
         self.assertEqual([t for t, _ in line['words']], [11996, 12217, 12440])
 
-    def test_richsync(self):
-        line, = lc.parse_richsync('[{"ts":10.23,"te":12.4,"l":[{"c":"The","o":0.17},{"c":" ","o":0.5},{"c":"club","o":0.6}],"x":"The club"}]')
-        self.assertEqual(line['text'], 'The club')
-        self.assertEqual([t for t, _ in line['words']], [10400, 10730, 10830])
-
     def test_ttml_words_lines_and_background(self):
         synced, plain = lc.parse_ttml(
             '<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata"><body><div>'
@@ -60,10 +55,53 @@ class LyricsCoreTest(unittest.TestCase):
         # never more detail than the lyrics have
         self.assertEqual(lc.render(lc.with_lyrics(r, lc.parse_lrc('[00:01.00]Hi there')), 'word'), '[00:01.00]Hi there')
 
-    def test_cleans_youtube_titles(self):
-        artist = lc.clean_artist('Ed Sheeran - Topic')
-        self.assertEqual(artist, 'Ed Sheeran')
-        self.assertEqual(lc.clean_track('Ed Sheeran - Shape of You (Official Music Video)', artist), 'Shape of You')
+    def test_parse_title(self):
+        cases = [
+            # (title, uploader) -> (artist, track)
+            (('Ed Sheeran - Shape of You (Official Music Video)', 'Ed Sheeran'), ('Ed Sheeran', 'Shape of You')),
+            (('Drake - God\'s Plan', 'DrakeVEVO'), ('Drake', 'God\'s Plan')),
+            (('Drake - God\'s Plan [Official Video]', 'Some Fan Channel'), ('Drake', 'God\'s Plan')),
+            (('Shape of You', 'Ed Sheeran - Topic'), ('Ed Sheeran', 'Shape of You')),
+            (('Shape of You (Lyrics)', 'Lyrics Channel'), ('Lyrics Channel', 'Shape of You')),
+            (('Drake ft. Future - Life Is Good', 'DrakeVEVO'), ('Drake', 'Life Is Good')),
+            (('Calvin Harris - Feels (feat. Pharrell Williams)', 'x'), ('Calvin Harris', 'Feels')),
+            (('Calvin Harris – Feels | Official Audio', 'x'), ('Calvin Harris', 'Feels')),
+            (('Bohemian Rhapsody - Queen', 'Queen'), ('Queen', 'Bohemian Rhapsody')),
+            (('Bohemian Rhapsody - Remastered 2011', 'Queen'), ('Queen', 'Bohemian Rhapsody - Remastered 2011')),
+            (('Yellow - Live at Glastonbury', 'Coldplay'), ('Coldplay', 'Yellow - Live at Glastonbury')),
+            (('T.I. - Live Your Life', 'T.I.'), ('T.I.', 'Live Your Life')),
+            (('TWICE "FANCY" M/V', 'JYP Entertainment'), ('TWICE', 'FANCY')),
+            (('「アイドル」', 'Ayase / YOASOBI'), ('Ayase / YOASOBI', 'アイドル')),
+            (('', ''), ('', '')),
+        ]
+        for args, expected in cases:
+            self.assertEqual(lc.parse_title(*args), expected, args)
+
+    def test_unknown_provider_id_is_not_looked_up_elsewhere(self):
+        lyrics = lc.Lyrics(http=object())
+        lyrics.providers['lrclib'].get = lambda id: self.fail('id of another provider sent to lrclib')
+        self.assertIsNone(lyrics.get('nope', '12345'))
+
+    def test_find_follows_given_order(self):
+        asked = []
+        lyrics = lc.Lyrics(http=object())
+        for name, p in lyrics.providers.items():
+            p.find = (lambda n: lambda q, w: asked.append(n))(name)
+        lyrics.find('x', 'y', video_id='v', order=['lrclib', 'gone', 'kugou', 'lrclib'])
+        self.assertEqual(asked, ['lrclib', 'kugou'])
+        asked.clear()
+        lyrics.find('x', 'y', video_id='v', order=['gone'])
+        self.assertEqual(asked, list(lc.PROVIDERS))
+
+    def test_no_title_only_matches_by_video(self):
+        asked = []
+        lyrics = lc.Lyrics(http=object())
+        for name, p in lyrics.providers.items():
+            p.find = (lambda n: lambda q, w: asked.append(n))(name)
+            p.search = lambda q: self.fail('searched with an empty query')
+        self.assertIsNone(lyrics.find('', 'Drake', video_id='v'))
+        self.assertEqual(asked, ['youtube_music'])
+        self.assertEqual(lyrics.search('lrcred', '  '), [])
 
     def test_find_prefers_same_title_then_wanted_level(self):
         class Fake(lc.Provider):
@@ -85,6 +123,43 @@ class LyricsCoreTest(unittest.TestCase):
         q = {'track': 'Shape of You', 'artist': 'Ed Sheeran', 'duration': 200}
         self.assertEqual(Fake(None).find(q, 'word')['id'], '3')
         self.assertEqual(Fake(None).find(q, 'line')['id'], '2')
+
+    def test_same_song(self):
+        cases = [
+            # (artist, track), (artist, track) of the result, same
+            (('Drake', 'Pound cake (Jay-Z)'), ('Drake, JAŸ-Z', 'Pound Cake / Paris Morton Music 2 (feat. JAY-Z)'), True),
+            (('Drake', 'Pound cake (Jay-Z)'), ('Drake', 'Fake Love'), False),
+            (('Adele', 'Hello'), ('Adele', 'Hell'), False),
+            (('Adele', 'One and Only'), ('Adele', 'Someone Like You'), False),
+            (('Queen', 'Bohemian Rhapsody - Remastered 2011'), ('Queen', 'Bohemian Rhapsody'), True),
+            (('Ed Sheeran', 'Perfect - Acoustic'), ('Ed Sheeran', 'Shape of You - Acoustic'), False),
+            # swapped, and a title nothing could be parsed from
+            (('Never Gonna Give You Up', 'Rick Astley'), ('Rick Astley', 'Never Gonna Give You Up (2022 Remaster)'), True),
+            (('fan', 'rick astley never gonna give you up hq'), ('Rick Astley', 'Never Gonna Give You Up'), True),
+            # translated title, only the artist can tell
+            (('YOASOBI', 'アイドル'), ('YOASOBI', 'Idol'), True),
+            (('YOASOBI', 'アイドル'), ('BTS', 'Idol'), False),
+        ]
+        for (a, t), (ra, rt), same in cases:
+            self.assertEqual(lc.same_song({'artist': a, 'track': t}, lc.result('x', 1, rt, ra)), same, (a, t, ra, rt))
+
+    def test_find_rejects_longer_versions_of_unknown_length(self):
+        class Fake(lc.Provider):
+            def search(self, query):
+                return self.results
+
+        def song(id, artist, last, duration=0):
+            return lc.with_lyrics(lc.result('fake', id, 'Pound Cake', artist, duration=duration),
+                                  [{'t': last * 1000, 'text': 'x', 'words': []}])
+
+        fake, q = Fake(None), {'track': 'Pound Cake', 'artist': 'Drake', 'duration': 215}
+        fake.results = [song(1, 'Drake', 357), song(2, 'Someone', 200)]
+        self.assertIsNone(fake.find(q, 'line'))
+        fake.results += [song(3, 'Drake', 200), song(4, 'Drake', 200, 217)]
+        # a known length goes before an unknown one
+        self.assertEqual(fake.find(q, 'line')['id'], '4')
+        fake.results.pop()
+        self.assertEqual(fake.find(q, 'line')['id'], '3')
 
 
 if __name__ == '__main__':

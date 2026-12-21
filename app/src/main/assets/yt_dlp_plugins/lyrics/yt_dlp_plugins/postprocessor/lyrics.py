@@ -5,7 +5,7 @@ from yt_dlp.networking import Request
 from yt_dlp.networking.exceptions import HTTPError, TransportError
 from yt_dlp.postprocessor.common import PostProcessor
 
-from .lyrics_core import Http, Lyrics, level_of, parse_lrc, render
+from .lyrics_core import Http, Lyrics, level_of, parse_lrc, parse_title, render
 
 _WORD_STAMP = re.compile(r'<\d+:\d+(?:\.\d+)?>')
 
@@ -55,22 +55,21 @@ class LyricsPP(PostProcessor):
     Args (all optional):
       provider  provider of `id`
       id        lyrics picked in the app, skips matching and is written at its own detail
-      prefer    provider tried first when matching (lrcred)
+      order     comma separated providers in the order matching tries them, others are not asked
+                (lrcred,youtube_music,kugou,lrclib,netease)
       level     detail wanted: plain, line or word (line). Providers are tried until one has it,
                 and the lyrics are written at this detail or lower (word = enhanced LRC)
       offset    milliseconds added to every synced timestamp
       embed     1/0 write the lyrics into the file tags
       lrc       1/0 save a .lrc file next to the audio file when the lyrics are synced
-
-    The Musixmatch token is kept in yt-dlp's cache (lyrics/musixmatch_token).
     """
 
-    def __init__(self, downloader=None, provider='', id=None, prefer='lrcred', level='line',
+    def __init__(self, downloader=None, provider='', id=None, order='', level='line',
                  offset=0, embed=1, lrc=0, **kwargs):
         super().__init__(downloader)
         self._provider = provider
         self._id = id if id and id != '0' else None
-        self._prefer = prefer
+        self._order = [p for p in order.split(',') if p] or None
         self._level = level
         self._offset = int(offset or 0)
         self._embed = str(embed) != '0'
@@ -87,11 +86,6 @@ class LyricsPP(PostProcessor):
             # the shared retry handles OSError
             raise OSError(str(e)) from e
 
-    def _token_store(self):
-        cache = self._downloader.cache
-        return (lambda: cache.load('lyrics', 'musixmatch_token'),
-                lambda token: cache.store('lyrics', 'musixmatch_token', token))
-
     @staticmethod
     def _artist(info):
         artist = info.get('artist') or ''
@@ -104,7 +98,7 @@ class LyricsPP(PostProcessor):
         if not path or not os.path.exists(path):
             return [], info
 
-        lyrics = Lyrics(Http(self._fetch), self._token_store())
+        lyrics = Lyrics(Http(self._fetch))
         result = None
         level = self._level
         try:
@@ -113,11 +107,16 @@ class LyricsPP(PostProcessor):
                 # lyrics picked in the app are written at their own detail, `level` only steers the search
                 level = result and level_of(result) or level
             if not result:
+                # yt-dlp's track metadata is exact, a plain video title has to be parsed for artist and track
+                if info.get('track'):
+                    artist, track = self._artist(info), info['track']
+                else:
+                    artist, track = parse_title(info.get('title'), self._artist(info))
                 result = lyrics.find(
-                    info.get('track') or info.get('title') or '', self._artist(info), info.get('album') or '',
+                    track, artist, info.get('album') or '',
                     info.get('duration') or 0,
                     info.get('id') if info.get('extractor_key') == 'Youtube' else None,
-                    self._prefer, self._level, log=self.report_warning)
+                    self._order, self._level, log=self.report_warning)
         except Exception as e:
             self.report_warning(f'Could not fetch lyrics: {e}')
 
