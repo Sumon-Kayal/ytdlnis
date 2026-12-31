@@ -937,6 +937,8 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
             return response.out.replace(FileUtil.getCacheDownloadsPath(context) + "/${item.id}/", "").trim()
         } catch (ex: Exception) {
             return ex.message ?: ""
+        } finally {
+            FileUtil.deleteConfigFiles(request)
         }
     }
 
@@ -1151,6 +1153,8 @@ class YTDLPUtil(private val context: Context, private val commandTemplateDao: Co
         val cacheDownloads = sharedPreferences.getBoolean("cache_downloads", true)
         val writtenPath = type == DownloadType.command && downloadItem.format.format_note.contains("-P ")
 
+        // a folder that doesn't exist yet counts as not writable
+        if (!cacheDownloads) targetDir.mkdirs()
         val writeDirectly = writtenPath || (!cacheDownloads && targetDir.canWrite())
         val downDir: File
         if (writeDirectly) {

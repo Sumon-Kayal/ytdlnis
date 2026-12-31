@@ -44,21 +44,21 @@ class DownloadRepository(private val downloadDao: DownloadDao) {
         config = PagingConfig(pageSize = 20, initialLoadSize = 20, prefetchDistance = 1),
         pagingSourceFactory = {downloadDao.getQueuedDownloads(query)}
     )
-    val cancelledDownloads : Pager<Int, DownloadItemSimple> = Pager(
+    fun cancelledDownloads(query: String = "") : Pager<Int, DownloadItemSimple> = Pager(
         config = PagingConfig(pageSize = 20, initialLoadSize = 20, prefetchDistance = 1),
-        pagingSourceFactory = {downloadDao.getCancelledDownloads()}
+        pagingSourceFactory = {downloadDao.getCancelledDownloads(query)}
     )
-    val erroredDownloads : Pager<Int, DownloadItemSimple> = Pager(
+    fun erroredDownloads(query: String = "") : Pager<Int, DownloadItemSimple> = Pager(
         config = PagingConfig(pageSize = 20, initialLoadSize = 20, prefetchDistance = 1),
-        pagingSourceFactory = {downloadDao.getErroredDownloads()}
+        pagingSourceFactory = {downloadDao.getErroredDownloads(query)}
     )
-    val savedDownloads : Pager<Int, DownloadItemSimple> = Pager(
+    fun savedDownloads(query: String = "") : Pager<Int, DownloadItemSimple> = Pager(
         config = PagingConfig(pageSize = 20, initialLoadSize = 20, prefetchDistance = 1),
-        pagingSourceFactory = {downloadDao.getSavedDownloads()}
+        pagingSourceFactory = {downloadDao.getSavedDownloads(query)}
     )
-    val scheduledDownloads: Pager<Int, DownloadItemSimple> = Pager(
+    fun scheduledDownloads(query: String = "") : Pager<Int, DownloadItemSimple> = Pager(
         config = PagingConfig(pageSize = 20, initialLoadSize = 20, prefetchDistance = 1),
-        pagingSourceFactory = {downloadDao.getScheduledDownloads()}
+        pagingSourceFactory = {downloadDao.getScheduledDownloads(query)}
     )
 
     val activeDownloadsCount : Flow<Int> = downloadDao.getDownloadsCountByStatusFlow(listOf(Status.Active).toListString())
@@ -88,15 +88,15 @@ class DownloadRepository(private val downloadDao: DownloadDao) {
     }
 
     suspend fun delete(id: Long){
-        val item = getItemByID(id)
         downloadDao.delete(id)
-        deleteCache(listOf(item))
+        deleteCache(listOf(id))
     }
 
-    private fun deleteCache(items: List<DownloadItem>) {
-        val cacheDir = FileUtil.getCachePath(App.instance)
-        items.forEach {
-           runCatching { File(cacheDir, it.id.toString()).deleteRecursively() }
+    // downloads are staged in <cache>/dl/<id> (DownloadWorker), so that is the folder to remove
+    private fun deleteCache(ids: List<Long>) {
+        val cacheDir = FileUtil.getCacheDownloadsPath(App.instance)
+        ids.forEach {
+           runCatching { File(cacheDir, it.toString()).deleteRecursively() }
         }
     }
 
@@ -191,9 +191,9 @@ class DownloadRepository(private val downloadDao: DownloadDao) {
         }
     }
 
-    fun getQueuedCollectedFileSize() : Long {
+    fun getQueuedCollectedFileSize(query: String) : Long {
         return Pagination.keysetAsc({ it.id }) { afterId, limit ->
-            downloadDao.getSelectedFormatFromQueuedPaged(afterId, limit)
+            downloadDao.getSelectedFormatFromQueuedPaged(afterId, limit, query)
         }
             .filter { it.format.filesize > 10 }
             .sumOf { it.format.filesize }
@@ -203,7 +203,7 @@ class DownloadRepository(private val downloadDao: DownloadDao) {
     suspend fun deleteCancelled(){
         val cancelled = getCancelledDownloads()
         downloadDao.deleteCancelled()
-        deleteCache(cancelled)
+        deleteCache(cancelled.map { it.id })
     }
 
     fun getActiveDownloadsCount() : Int {
@@ -217,7 +217,7 @@ class DownloadRepository(private val downloadDao: DownloadDao) {
     suspend fun deleteErrored(){
         val errored = getErroredDownloads()
         downloadDao.deleteErrored()
-        deleteCache(errored)
+        deleteCache(errored.map { it.id })
     }
 
     suspend fun deleteQueued() {
@@ -240,6 +240,7 @@ class DownloadRepository(private val downloadDao: DownloadDao) {
         ids.chunked(100).forEach { chunkedIds ->
             downloadDao.deleteAllWithIDs(chunkedIds)
         }
+        deleteCache(ids)
     }
 
     suspend fun cancelActiveQueued(){
